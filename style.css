@@ -1,0 +1,1166 @@
+/* Reset e estrutura principal */
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html,
+body {
+    width: 100%;
+    min-height: 100vh;
+    background-color: #0b1529;
+    background-image: radial-gradient(circle at 50% 45%, #13284c 0%, #0b1529 78%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: #f8fafc;
+    padding: 18px;
+    overflow-x: hidden;
+}
+
+
+/* Cabeçalho cartográfico */
+
+.header-cartografico {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    margin-bottom: 10px;
+    z-index: 10;
+}
+
+.brand-logo-img {
+    display: block;
+    height: clamp(58px, 8vw, 96px);
+    width: auto;
+    max-width: min(90vw, 360px);
+    object-fit: contain;
+    border-radius: 14px;
+    background-color: #dec4b4;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    box-shadow: 0 8px 24px rgba(2, 6, 23, 0.55);
+}
+
+.header-cartografico h1 {
+    font-size: clamp(1.05rem, 2.1vw, 1.5rem);
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #ffffff;
+    text-shadow: 0 2px 10px rgba(2, 6, 23, 0.7);
+}
+
+.header-cartografico p {
+    font-size: 0.78rem;
+    color: #94a3b8;
+    letter-spacing: 0.06em;
+    margin-top: 4px;
+}
+
+
+/* Container do SVG */
+
+.map-canvas {
+    width: 100%;
+    max-width: 1340px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    transition: all 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+
+/* Quando uma cidade é ampliada, posiciona o mapa na lateral superior esquerda */
+
+.map-canvas.city-docked {
+    position: fixed;
+    top: 64px;
+    left: 20px;
+    width: clamp(220px, 24vw, 320px);
+    max-width: 320px;
+    height: 210px;
+    padding: 10px;
+    background: rgba(15, 23, 42, 0.92);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 16px;
+    box-shadow: 0 12px 32px rgba(2, 6, 23, 0.85);
+    backdrop-filter: blur(10px);
+    z-index: 46;
+}
+
+.map-canvas.city-docked svg {
+    max-height: 100%;
+}
+
+svg {
+    width: 100%;
+    height: auto;
+    max-height: 76vh;
+    overflow: visible;
+    user-select: none;
+}
+
+
+/* Grupos das Mesorregiões */
+
+.meso-group {
+    cursor: pointer;
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+}
+
+svg:not(.zoomed-mode) .meso-group:hover {
+    transform: none;
+}
+
+svg:not(.zoomed-mode) .meso-group:hover .meso-outer-border {
+    stroke: #ffffff;
+    stroke-width: 2.1;
+    filter: drop-shadow(0px 8px 18px rgba(0, 0, 0, 0.7));
+}
+
+svg:not(.zoomed-mode) .meso-group:hover .muni-poly {
+    filter: brightness(1.14) saturate(1.12);
+}
+
+.meso-group.hidden-region {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.meso-group.active-region {
+    cursor: default;
+}
+
+
+/* Polígonos Individuais dos Municípios (Malha Municipal) */
+
+.muni-poly {
+    stroke: rgba(255, 255, 255, 0.28);
+    stroke-width: 0.34;
+    stroke-linejoin: round;
+    stroke-miterlimit: 3;
+    stroke-linecap: butt;
+    transition: fill 0.2s ease, stroke 0.2s ease, stroke-width 0.2s ease, filter 0.2s ease;
+}
+
+svg.zoomed-mode .meso-group.active-region .muni-poly {
+    cursor: pointer;
+    stroke: rgba(255, 255, 255, 0.56);
+    stroke-width: 0.48;
+}
+
+svg.zoomed-mode .meso-group.active-region .muni-poly:hover {
+    filter: brightness(1.28) saturate(1.2);
+    stroke: #ffffff;
+    stroke-width: 1.05;
+}
+
+svg.zoomed-mode .meso-group.active-region .muni-poly.selected-muni {
+    filter: brightness(1.36) saturate(1.25);
+    stroke: #38bdf8;
+    stroke-width: 1.45;
+}
+
+
+/* Contorno Externo da Mesorregião */
+
+.meso-outer-border {
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.88);
+    stroke-width: 1.15;
+    stroke-linejoin: round;
+    stroke-miterlimit: 3;
+    stroke-linecap: butt;
+    pointer-events: none;
+    transition: stroke 0.3s ease, stroke-width 0.3s ease;
+}
+
+svg.zoomed-mode .meso-group.active-region .meso-outer-border {
+    stroke: #ffffff;
+    stroke-width: 1.1;
+}
+
+
+/* Hidrografia Principal */
+
+.river-line {
+    fill: none;
+    stroke: #38bdf8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+    opacity: 0.62;
+}
+
+.river-major {
+    stroke-width: 1.75;
+    opacity: 0.78;
+}
+
+.river-tributary {
+    stroke-width: 0.85;
+    stroke-dasharray: 2.5 1.5;
+    opacity: 0.48;
+}
+
+
+/* Rótulos da Visão Global */
+
+.meso-title {
+    fill: #ffffff;
+    font-weight: 800;
+    font-size: 12px;
+    letter-spacing: 0.05em;
+    pointer-events: none;
+    paint-order: stroke;
+    stroke: rgba(2, 6, 23, 0.88);
+    stroke-width: 2.8px;
+    stroke-linejoin: round;
+}
+
+.global-city-dot {
+    fill: #ffffff;
+    stroke: #0b1529;
+    stroke-width: 1.1;
+    pointer-events: none;
+}
+
+.global-city-capital {
+    fill: #38bdf8;
+    stroke: #ffffff;
+    stroke-width: 1.4;
+}
+
+.global-city-name {
+    fill: #f8fafc;
+    font-size: 7.4px;
+    font-weight: 700;
+    pointer-events: none;
+    paint-order: stroke;
+    stroke: rgba(2, 6, 23, 0.85);
+    stroke-width: 2px;
+}
+
+svg.zoomed-mode .meso-title,
+svg.zoomed-mode #global-cities,
+svg.zoomed-mode #compass-rose,
+svg.zoomed-mode #scale-bar,
+svg.zoomed-mode #ocean-label {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.meso-title,
+#global-cities,
+#compass-rose,
+#scale-bar,
+#ocean-label {
+    transition: opacity 0.35s ease;
+}
+
+
+/* Oceano Atlântico (Contexto Cartográfico Sutil) */
+
+.ocean-label-text {
+    fill: rgba(56, 189, 248, 0.32);
+    font-size: 13.5px;
+    font-style: italic;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    pointer-events: none;
+}
+
+
+/* Sedes e Nomes dos 184 Municípios na Visão Ampliada */
+
+.zoom-city-group {
+    cursor: pointer;
+    transition: opacity 0.25s ease;
+}
+
+.zoom-city-group:hover .zoom-city-dot {
+    fill: #38bdf8;
+}
+
+.zoom-city-dot {
+    fill: #ffffff;
+    stroke: #091122;
+    transition: fill 0.2s ease;
+}
+
+.zoom-city-text {
+    fill: #ffffff;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    paint-order: stroke;
+    stroke: rgba(6, 12, 26, 0.94);
+    stroke-linejoin: round;
+}
+
+.zoom-city-badge {
+    fill: #38bdf8;
+    font-weight: 800;
+    paint-order: stroke;
+    stroke: rgba(6, 12, 26, 0.96);
+    stroke-linejoin: round;
+}
+
+
+/* Legenda Inferior */
+
+.legend-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px 20px;
+    margin-top: 12px;
+    padding: 9px 18px;
+    background: rgba(15, 23, 42, 0.78);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 999px;
+    backdrop-filter: blur(8px);
+    transition: opacity 0.35s ease, transform 0.35s ease;
+    z-index: 10;
+}
+
+.legend-bar.hidden {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(8px);
+}
+
+.legend-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: #e2e8f0;
+    cursor: pointer;
+    transition: color 0.2s ease;
+}
+
+.legend-item:hover {
+    color: #38bdf8;
+}
+
+.legend-swatch {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    border: 1px solid rgba(255, 255, 255, 0.6);
+}
+
+
+/* Três caixas de imagem sem cor abaixo do mapa */
+
+.partner-logos-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 18px;
+    margin-top: 14px;
+    margin-bottom: 12px;
+    z-index: 10;
+}
+
+.partner-logo-box {
+    width: 200px;
+    min-height: 88px;
+    background: transparent;
+    border: 1px dashed rgba(148, 163, 184, 0.35);
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 10px 12px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.partner-logo-box:hover {
+    border-color: rgba(56, 189, 248, 0.65);
+    transform: translateY(-3px);
+    box-shadow: 0 8px 20px rgba(2, 6, 23, 0.55);
+}
+
+.partner-logo-box.active {
+    border-style: solid;
+    border-color: #38bdf8;
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.24), 0 10px 24px rgba(2, 6, 23, 0.65);
+    transform: translateY(-2px);
+}
+
+.partner-logo-box img {
+    width: 100%;
+    max-width: 100%;
+    max-height: 54px;
+    object-fit: contain;
+    background: transparent;
+    pointer-events: none;
+}
+
+.partner-logo-count {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #94a3b8;
+    letter-spacing: 0.03em;
+    pointer-events: none;
+}
+
+.partner-logo-box.active .partner-logo-count,
+.partner-logo-box:hover .partner-logo-count {
+    color: #38bdf8;
+}
+
+.client-list-container {
+    margin-top: 12px;
+    max-height: 230px;
+    overflow-y: auto;
+    padding-right: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.client-list-container::-webkit-scrollbar {
+    width: 4px;
+}
+
+.client-list-container::-webkit-scrollbar-thumb {
+    background: rgba(56, 189, 248, 0.4);
+    border-radius: 999px;
+}
+
+.client-item {
+    background: rgba(30, 41, 59, 0.65);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: 8px;
+    padding: 6px 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.74rem;
+}
+
+.client-item-name {
+    font-weight: 700;
+    color: #f8fafc;
+}
+
+.client-item-status {
+    font-size: 0.65rem;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.18);
+    color: #34d399;
+}
+
+.client-item-status.inativo {
+    background: rgba(244, 63, 94, 0.18);
+    color: #fb7185;
+}
+
+.client-item-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.client-item-sub {
+    font-size: 0.66rem;
+    color: #94a3b8;
+}
+
+.selected-card-actions {
+    margin-top: 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.selected-card-actions.hidden {
+    display: none;
+}
+
+.btn-card-action {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 11px 16px;
+    border-radius: 12px;
+    border: 1px solid rgba(56, 189, 248, 0.55);
+    background: linear-gradient(135deg, rgba(2, 132, 199, 0.32) 0%, rgba(14, 165, 233, 0.18) 100%);
+    color: #e0f2fe;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(2, 6, 23, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    transition: all 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.btn-card-action:hover {
+    background: linear-gradient(135deg, rgba(2, 132, 199, 0.52) 0%, rgba(56, 189, 248, 0.32) 100%);
+    border-color: #38bdf8;
+    color: #ffffff;
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgba(56, 189, 248, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.btn-card-action:active {
+    transform: translateY(0) scale(0.98);
+}
+
+.selected-card-close {
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    background: rgba(30, 41, 59, 0.75);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    color: #94a3b8;
+    font-size: 0.85rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    line-height: 1;
+    transition: all 0.2s ease;
+}
+
+.selected-card-close:hover {
+    background: rgba(244, 63, 94, 0.2);
+    border-color: rgba(251, 113, 133, 0.55);
+    color: #fda4af;
+    transform: scale(1.06);
+}
+
+.selected-card-close:active {
+    transform: scale(0.95);
+}
+
+.btn-card-add-plus {
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #0284c7 0%, #0ea5e9 100%);
+    border: 1px solid rgba(186, 230, 253, 0.55);
+    color: #ffffff;
+    font-size: 1.05rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    line-height: 1;
+    box-shadow: 0 4px 12px rgba(2, 132, 199, 0.38);
+    transition: all 0.2s ease;
+}
+
+.btn-card-add-plus:hover {
+    background: linear-gradient(135deg, #0369a1 0%, #38bdf8 100%);
+    transform: scale(1.08);
+    box-shadow: 0 6px 16px rgba(56, 189, 248, 0.45);
+}
+
+.btn-card-add-plus:active {
+    transform: scale(0.95);
+}
+
+.phone-list-wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.phone-input-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.btn-inline-plus {
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    background: rgba(2, 132, 199, 0.22);
+    color: #38bdf8;
+    font-size: 1.1rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.btn-inline-plus:hover {
+    background: rgba(2, 132, 199, 0.42);
+    border-color: #38bdf8;
+    color: #ffffff;
+}
+
+.btn-inline-remove {
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    border: 1px solid rgba(244, 63, 94, 0.35);
+    background: rgba(244, 63, 94, 0.14);
+    color: #fb7185;
+    font-size: 0.95rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.btn-inline-remove:hover {
+    background: rgba(244, 63, 94, 0.28);
+    color: #ffffff;
+}
+
+
+/* Controles Superiores (Esquerda e Direita) */
+
+.top-left-controls {
+    position: fixed;
+    top: 18px;
+    left: 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    z-index: 60;
+}
+
+.agenda-tab-btn,
+.back-button,
+.add-client-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border-radius: 999px;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    background: linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(30, 41, 59, 0.88) 100%);
+    color: #f8fafc;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    cursor: pointer;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 8px 22px rgba(2, 6, 23, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    transition: all 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.agenda-tab-btn:hover,
+.back-button:hover {
+    border-color: #38bdf8;
+    color: #ffffff;
+    transform: translateY(-2px);
+    box-shadow: 0 12px 26px rgba(56, 189, 248, 0.28);
+}
+
+.back-button {
+    display: none;
+}
+
+.back-button.visible {
+    display: inline-flex;
+}
+
+.add-client-btn {
+    position: fixed;
+    top: 18px;
+    right: 20px;
+    z-index: 60;
+    background: linear-gradient(135deg, #0284c7 0%, #0ea5e9 100%);
+    border-color: rgba(186, 230, 253, 0.55);
+    color: #ffffff;
+}
+
+.add-client-btn:hover {
+    background: linear-gradient(135deg, #0369a1 0%, #38bdf8 100%);
+    transform: translateY(-2px);
+    box-shadow: 0 12px 26px rgba(56, 189, 248, 0.35);
+}
+
+.agenda-badge-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: #38bdf8;
+    color: #091122;
+    font-size: 0.72rem;
+    font-weight: 800;
+}
+
+
+/* Gaveta Lateral da Agenda */
+
+.agenda-drawer {
+    position: fixed;
+    top: 66px;
+    left: 20px;
+    width: min(410px, calc(100vw - 40px));
+    max-height: calc(100vh - 88px);
+    overflow-y: auto;
+    padding: 18px;
+    background: rgba(15, 23, 42, 0.96);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 18px;
+    box-shadow: 0 20px 48px rgba(2, 6, 23, 0.88);
+    backdrop-filter: blur(14px);
+    z-index: 75;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-10px) scale(0.98);
+    transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.agenda-drawer.open {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0) scale(1);
+}
+
+.agenda-subtabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.agenda-subtab-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    background: rgba(30, 41, 59, 0.72);
+    color: #cbd5e1;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.agenda-subtab-btn.active {
+    background: rgba(2, 132, 199, 0.32);
+    border-color: #38bdf8;
+    color: #ffffff;
+}
+
+.agenda-search-box {
+    margin-bottom: 12px;
+}
+
+.agenda-section-title {
+    margin-top: 14px;
+    margin-bottom: 8px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #38bdf8;
+}
+
+.agenda-section-title.alert-title {
+    color: #fbbf24;
+}
+
+.agenda-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.agenda-item {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 11px;
+    border-radius: 10px;
+    background: rgba(30, 41, 59, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-left: 3px solid #38bdf8;
+}
+
+.agenda-item.alert-29 {
+    border-left-color: #f59e0b;
+    background: rgba(245, 158, 11, 0.12);
+}
+
+.agenda-item.done {
+    opacity: 0.62;
+    border-left-color: #10b981;
+}
+
+.agenda-item-title {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #f8fafc;
+}
+
+.agenda-item-meta {
+    font-size: 0.72rem;
+    color: #cbd5e1;
+    margin-top: 2px;
+    line-height: 1.4;
+}
+
+.agenda-alert-pill {
+    display: inline-block;
+    margin-top: 5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    background: rgba(245, 158, 11, 0.22);
+    color: #fcd34d;
+    border: 1px solid rgba(251, 191, 36, 0.45);
+}
+
+.agenda-item-actions {
+    display: flex;
+    gap: 5px;
+    flex-shrink: 0;
+}
+
+.btn-agenda-mini {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: rgba(15, 23, 42, 0.8);
+    color: #e2e8f0;
+    font-size: 0.74rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.btn-agenda-mini:hover {
+    border-color: #38bdf8;
+    color: #38bdf8;
+}
+
+
+/* Tooltip Flutuante */
+
+.hud-tooltip.visible {
+    opacity: 1 !important;
+}
+
+
+/* Painel Dinâmico da Carteira (Abaixo das empresas na visão geral/região ou centralizado na cidade) */
+
+.selected-card {
+    position: relative;
+    margin: 14px auto 8px auto;
+    width: min(560px, 100%);
+    padding: 16px 18px;
+    background: rgba(15, 23, 42, 0.94);
+    border: 1px solid rgba(56, 189, 248, 0.42);
+    border-radius: 18px;
+    box-shadow: 0 16px 40px rgba(2, 6, 23, 0.82);
+    backdrop-filter: blur(12px);
+    z-index: 40;
+    transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.selected-card.city-mode {
+    position: fixed;
+    margin: 0;
+    top: 50%;
+    left: 50%;
+    bottom: auto;
+    right: auto;
+    transform: translate(-50%, -50%);
+    width: min(520px, calc(100vw - 36px));
+    padding: 22px;
+    z-index: 65;
+    box-shadow: 0 24px 60px rgba(2, 6, 23, 0.92);
+}
+
+.selected-card-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.hud-badge {
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #38bdf8;
+}
+
+.hud-title {
+    font-size: 1rem;
+    font-weight: 800;
+    color: #ffffff;
+    margin-top: 2px;
+}
+
+.selected-card-stats {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(148, 163, 184, 0.18);
+    font-size: 0.76rem;
+    color: #cbd5e1;
+}
+
+.client-counter-box {
+    margin-top: 10px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: rgba(30, 41, 59, 0.78);
+    border: 1px solid rgba(56, 189, 248, 0.25);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.client-counter-label {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: #e2e8f0;
+}
+
+.client-counter-value {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: #38bdf8;
+}
+
+
+/* Modais (Adicionar Cliente e Carteira por Empresa) */
+
+.modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.78);
+    backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s ease;
+}
+
+.modal-backdrop.open {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.modal-dialog {
+    width: 100%;
+    max-width: 500px;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 22px;
+    background: #0f172a;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 20px;
+    box-shadow: 0 24px 64px rgba(2, 6, 23, 0.92);
+    color: #f8fafc;
+}
+
+.modal-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.modal-title {
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: #ffffff;
+    margin-top: 2px;
+}
+
+.form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.form-group.full-span {
+    grid-column: 1 / -1;
+}
+
+.form-label {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: #cbd5e1;
+}
+
+.form-control {
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: rgba(30, 41, 59, 0.85);
+    color: #f8fafc;
+    font-size: 0.82rem;
+    outline: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.form-control:focus {
+    border-color: #38bdf8;
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
+}
+
+.company-selector {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+
+.company-option {
+    cursor: pointer;
+}
+
+.company-option input {
+    display: none;
+}
+
+.company-pill {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 9px 8px;
+    border-radius: 10px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: rgba(30, 41, 59, 0.72);
+    color: #cbd5e1;
+    font-size: 0.76rem;
+    font-weight: 700;
+    transition: all 0.2s ease;
+}
+
+.company-option input:checked+.company-pill {
+    background: rgba(2, 132, 199, 0.34);
+    border-color: #38bdf8;
+    color: #ffffff;
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2);
+}
+
+.form-feedback {
+    min-height: 18px;
+    margin-top: 8px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: #fb7185;
+}
+
+.modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.btn-primary,
+.btn-secondary {
+    padding: 10px 16px;
+    border-radius: 11px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.btn-primary {
+    border: 1px solid rgba(186, 230, 253, 0.5);
+    background: linear-gradient(135deg, #0284c7 0%, #0ea5e9 100%);
+    color: #ffffff;
+}
+
+.btn-primary:hover {
+    background: linear-gradient(135deg, #0369a1 0%, #38bdf8 100%);
+}
+
+.btn-secondary {
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: rgba(30, 41, 59, 0.78);
+    color: #e2e8f0;
+}
+
+.btn-secondary:hover {
+    border-color: #94a3b8;
+    color: #ffffff;
+}
+
+@media (max-width: 768px) {
+    body {
+        padding-top: 68px;
+        padding-bottom: 24px;
+    }
+    .brand-logo-img {
+        height: clamp(52px, 16vw, 78px);
+        max-width: 82vw;
+    }
+    .partner-logo-box {
+        width: clamp(140px, 42vw, 180px);
+        min-height: 78px;
+    }
+    .partner-logo-box img {
+        max-height: 46px;
+    }
+    .selected-card:not(.city-mode) {
+        width: 100%;
+        margin-top: 12px;
+    }
+    .form-grid {
+        grid-template-columns: 1fr;
+    }
+}
