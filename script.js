@@ -56,10 +56,7 @@ function getClientesByCidade(cityName) {
     return lista;
 }
 
-// Malha IBGE incorporada: funciona sem conexão e sem bibliotecas externas.
-// Fonte: https://servicodados.ibge.gov.br/api/v3/malhas/estados/26
-// Mantidos os 184 municípios e os agrupamentos da aplicação original.
-// Marcadores usam pontos internos aos polígonos, não coordenadas das sedes.
+
 const REGIONS_DATA = {
     "saoFrancisco": {
         "name": "São Francisco Pernambucano",
