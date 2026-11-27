@@ -1,3 +1,4 @@
+import os
 import unittest
 from unittest.mock import patch
 
@@ -32,23 +33,33 @@ class ApiAuthenticationTests(unittest.TestCase):
         self.client = main.app.test_client()
 
     def test_api_requires_a_bearer_token(self):
-        response = self.client.get("/api/state")
+        with patch.dict(os.environ, {"AUTHORIZED_EMAILS": "rep.renatosilva.vendas@gmail.com"}):
+            response = self.client.get("/api/state")
         self.assertEqual(response.status_code, 401)
 
-    def test_api_rejects_non_anonymous_firebase_sessions(self):
+    def test_api_requires_an_email_allowlist(self):
+        with patch.dict(os.environ, {"AUTHORIZED_EMAILS": ""}, clear=False):
+            response = self.client.get("/api/state")
+        self.assertEqual(response.status_code, 503)
+
+    def test_api_rejects_non_google_firebase_sessions(self):
         with (
+            patch.dict(os.environ, {"AUTHORIZED_EMAILS": "rep.renatosilva.vendas@gmail.com"}),
             patch.object(main.auth, "verify_id_token", return_value={
-                "firebase": {"sign_in_provider": "google.com"},
+                "firebase": {"sign_in_provider": "anonymous"},
             }),
             patch.object(main, "get_firebase_app", return_value=object()),
         ):
             response = self.client.get("/api/state", headers={"Authorization": "Bearer token"})
         self.assertEqual(response.status_code, 403)
 
-    def test_anonymous_account_receives_initial_state_without_email(self):
+    def test_only_allowlisted_verified_google_account_receives_initial_state(self):
         with (
+            patch.dict(os.environ, {"AUTHORIZED_EMAILS": "rep.renatosilva.vendas@gmail.com"}),
             patch.object(main.auth, "verify_id_token", return_value={
-                "firebase": {"sign_in_provider": "anonymous"},
+                "firebase": {"sign_in_provider": "google.com"},
+                "email": "rep.renatosilva.vendas@gmail.com",
+                "email_verified": True,
             }),
             patch.object(main, "get_firebase_app", return_value=object()),
             patch.object(main, "get_service", return_value=FakeService()),
@@ -61,11 +72,27 @@ class ApiAuthenticationTests(unittest.TestCase):
             "lastVisits": {"Teste": "2026-11-25"},
         })
 
-    def test_anonymous_account_can_persist_a_client(self):
+    def test_non_allowlisted_google_account_is_rejected(self):
+        with (
+            patch.dict(os.environ, {"AUTHORIZED_EMAILS": "rep.renatosilva.vendas@gmail.com"}),
+            patch.object(main.auth, "verify_id_token", return_value={
+                "firebase": {"sign_in_provider": "google.com"},
+                "email": "other@example.com",
+                "email_verified": True,
+            }),
+            patch.object(main, "get_firebase_app", return_value=object()),
+        ):
+            response = self.client.get("/api/state", headers={"Authorization": "Bearer token"})
+        self.assertEqual(response.status_code, 403)
+
+    def test_authorized_google_account_can_persist_a_client(self):
         service = FakeService()
         with (
+            patch.dict(os.environ, {"AUTHORIZED_EMAILS": "rep.renatosilva.vendas@gmail.com"}),
             patch.object(main.auth, "verify_id_token", return_value={
-                "firebase": {"sign_in_provider": "anonymous"},
+                "firebase": {"sign_in_provider": "google.com"},
+                "email": "rep.renatosilva.vendas@gmail.com",
+                "email_verified": True,
             }),
             patch.object(main, "get_firebase_app", return_value=object()),
             patch.object(main, "get_service", return_value=service),

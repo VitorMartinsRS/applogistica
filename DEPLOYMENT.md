@@ -2,14 +2,14 @@
 
 The web app is served by Firebase Hosting. Its Python API runs on Cloud Run and
 uses the existing Firestore collections through `backend.py`. The browser
-creates a Firebase anonymous-auth session automatically; no email or Google
-account is required.
+signs in with Google. The API only accepts verified sign-ins from
+`rep.renatosilva.vendas@gmail.com`.
 
 ## One-time Firebase setup
 
 1. In Firebase Console for project `repvendasapp`, create the Firestore
    database if it does not exist.
-2. In Authentication > Sign-in method, enable the **Anonymous** provider.
+2. In Authentication > Sign-in method, enable the **Google** provider.
 3. Add the Hosting domain to Authentication's authorized domains if it is not
    already listed.
 4. Install and authenticate the Firebase CLI and Google Cloud CLI:
@@ -47,18 +47,15 @@ gcloud run deploy repvendas-api `
   --region southamerica-east1 `
   --service-account repvendas-api@repvendasapp.iam.gserviceaccount.com `
   --allow-unauthenticated `
-  --set-env-vars "FIREBASE_PROJECT_ID=repvendasapp"
+  --set-env-vars "FIREBASE_PROJECT_ID=repvendasapp,AUTHORIZED_EMAILS=rep.renatosilva.vendas@gmail.com"
 
 firebase deploy --only firestore:rules,hosting --project repvendasapp
 ```
 
 Cloud Run's public invoker permission is needed for Firebase Hosting rewrites;
 the API itself still rejects requests without a valid Firebase ID token from
-Firebase anonymous authentication. Its health endpoint exposes no customer
-data. Anonymous authentication does not restrict who can use the app: anyone
-who can reach the Hosting URL can read and modify its data. Keep Hosting access
-restricted or choose a stronger sign-in/access-control policy if that is not
-acceptable.
+the authorized, verified Google account. Its health endpoint exposes no
+customer data.
 Firestore client SDK access is denied by `firestore.rules`; the Python Admin
 SDK accesses Firestore using the Cloud Run service account, not a downloaded
 service-account JSON key.

@@ -12,10 +12,17 @@
     <section id="authGate" class="auth-gate" aria-live="polite">
         <div class="auth-card">
             <h1>RepVendasApp</h1>
-            <p id="authStatus">Conectando ao banco de dados...</p>
+            <p id="authStatus">Entre com sua conta Google autorizada para acessar os dados.</p>
+            <button type="button" class="btn-primary" id="googleSignInBtn">Entrar com Google</button>
             <button type="button" class="btn-primary" id="retryConnectionBtn" hidden>Tentar novamente</button>
+            <button type="button" class="btn-secondary" id="authSignOutBtn" hidden>Sair / trocar conta</button>
         </div>
     </section>
+
+    <div id="signedInUser" class="signed-in-user" hidden>
+        <span id="signedInEmail"></span>
+        <button type="button" class="btn-secondary" id="signOutBtn">Sair</button>
+    </div>
 
     <div class="top-left-controls">
         <button id="toggleAgendaBtn" class="agenda-tab-btn" type="button" aria-label="Abrir Agenda">

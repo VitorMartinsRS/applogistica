@@ -33,6 +33,14 @@ def get_service() -> RepVendasFirestoreService:
 def authenticated(handler):
     @wraps(handler)
     def wrapper(*args, **kwargs):
+        allowed_emails = {
+            email.strip().lower()
+            for email in os.environ.get("AUTHORIZED_EMAILS", "").split(",")
+            if email.strip()
+        }
+        if not allowed_emails:
+            return jsonify(error="A lista de e-mails autorizados ainda não foi configurada."), 503
+
         authorization = request.headers.get("Authorization", "")
         scheme, _, token = authorization.partition(" ")
         if scheme.lower() != "bearer" or not token:
@@ -47,8 +55,12 @@ def authenticated(handler):
             return jsonify(error="Sessão inválida ou expirada. Entre novamente."), 401
 
         firebase_claims = claims.get("firebase")
-        if not isinstance(firebase_claims, dict) or firebase_claims.get("sign_in_provider") != "anonymous":
-            return jsonify(error="A API aceita somente sessões anônimas do Firebase."), 403
+        if not isinstance(firebase_claims, dict) or firebase_claims.get("sign_in_provider") != "google.com":
+            return jsonify(error="Entre com uma conta Google autorizada."), 403
+
+        email = str(claims.get("email", "")).strip().lower()
+        if not claims.get("email_verified") or email not in allowed_emails:
+            return jsonify(error="Esta conta Google não está autorizada a acessar o RepVendasApp."), 403
 
         return handler(*args, **kwargs)
 

@@ -12,14 +12,18 @@ firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth();
 const authGate = document.getElementById("authGate");
 const authStatus = document.getElementById("authStatus");
+const googleSignInBtn = document.getElementById("googleSignInBtn");
 const retryConnectionBtn = document.getElementById("retryConnectionBtn");
+const authSignOutBtn = document.getElementById("authSignOutBtn");
+const signOutBtn = document.getElementById("signOutBtn");
+const signedInUser = document.getElementById("signedInUser");
+const signedInEmail = document.getElementById("signedInEmail");
 let notifiedUserId = null;
-let anonymousSignInPending = false;
 
 window.repVendasRequest = async (path, options = {}) => {
     const user = auth.currentUser;
     if (!user) {
-        throw new Error("Conecte-se ao banco de dados para continuar.");
+        throw new Error("Entre com sua conta Google para continuar.");
     }
 
     const headers = new Headers(options.headers || {});
@@ -46,29 +50,39 @@ window.repVendasRequest = async (path, options = {}) => {
     return result;
 };
 
-async function connectAnonymously() {
-    if (anonymousSignInPending) return;
-    anonymousSignInPending = true;
-    retryConnectionBtn.hidden = true;
-    retryConnectionBtn.disabled = true;
-    authStatus.textContent = "Conectando ao banco de dados...";
+async function signInWithGoogle() {
+    authStatus.textContent = "Abrindo o login do Google...";
+    googleSignInBtn.disabled = true;
     try {
-        await auth.signInAnonymously();
+        const provider = new firebase.auth.GoogleAuthProvider();
+        await auth.signInWithPopup(provider);
     } catch (error) {
-        authStatus.textContent = `Não foi possível conectar: ${error.message}. Verifique se o provedor Anônimo está ativado no Firebase.`;
-        retryConnectionBtn.hidden = false;
-        retryConnectionBtn.disabled = false;
-        anonymousSignInPending = false;
+        authStatus.textContent = `Não foi possível entrar: ${error.message}`;
+        googleSignInBtn.disabled = false;
     }
 }
 
-retryConnectionBtn.addEventListener("click", () => {
+googleSignInBtn.addEventListener("click", signInWithGoogle);
+
+retryConnectionBtn.addEventListener("click", async () => {
     if (auth.currentUser) {
         notifyAuthenticated(auth.currentUser);
     } else {
-        connectAnonymously();
+        await signInWithGoogle();
     }
 });
+
+async function signOut() {
+    try {
+        await auth.signOut();
+    } catch (error) {
+        authGate.hidden = false;
+        authStatus.textContent = `Não foi possível encerrar a sessão: ${error.message}`;
+    }
+}
+
+authSignOutBtn.addEventListener("click", signOut);
+signOutBtn.addEventListener("click", signOut);
 
 function notifyAuthenticated(user) {
     if (!user || notifiedUserId === user.uid) return;
@@ -79,14 +93,22 @@ function notifyAuthenticated(user) {
 auth.onAuthStateChanged(user => {
     if (!user) {
         authGate.hidden = false;
+        signedInUser.hidden = true;
+        authSignOutBtn.hidden = true;
+        googleSignInBtn.hidden = false;
+        googleSignInBtn.disabled = false;
+        retryConnectionBtn.hidden = true;
+        authStatus.textContent = "Entre com sua conta Google autorizada para acessar os dados.";
         notifiedUserId = null;
-        connectAnonymously();
         return;
     }
 
-    anonymousSignInPending = false;
+    googleSignInBtn.hidden = true;
+    authSignOutBtn.hidden = false;
     retryConnectionBtn.hidden = true;
     authStatus.textContent = "Validando acesso e carregando os dados...";
+    signedInEmail.textContent = user.email || "Conta Google";
+    signedInUser.hidden = false;
     notifyAuthenticated(user);
 });
 
@@ -101,4 +123,6 @@ window.addEventListener("repvendas:error", event => {
     notifiedUserId = null;
     authStatus.textContent = event.detail?.message || "Não foi possível carregar o sistema.";
     retryConnectionBtn.hidden = false;
+    googleSignInBtn.hidden = Boolean(auth.currentUser);
+    authSignOutBtn.hidden = !auth.currentUser;
 });
