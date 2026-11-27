@@ -1,0 +1,16 @@
+.git/
+.firebase/
+.env*
+serviceAccountKey.json
+*-firebase-adminsdk-*.json
+__pycache__/
+.venv/
+assets/
+index.html
+script.js
+style.css
+firebase-client.js
+firebase.json
+.firebaserc
+firestore.rules
+test_main.py

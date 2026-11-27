@@ -4,11 +4,24 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Logística</title>
+    <title>RepVendasApp</title>
     <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
+    <section id="authGate" class="auth-gate" aria-live="polite">
+        <div class="auth-card">
+            <h1>RepVendasApp</h1>
+            <p id="authStatus">Entre com sua conta Google para acessar os dados.</p>
+            <button type="button" class="btn-primary" id="googleSignInBtn">Entrar com Google</button>
+            <button type="button" class="btn-secondary" id="authSignOutBtn" hidden>Sair</button>
+        </div>
+    </section>
+
+    <div id="signedInUser" class="signed-in-user" hidden>
+        <span id="signedInEmail"></span>
+        <button type="button" class="btn-secondary" id="signOutBtn">Sair</button>
+    </div>
 
     <div class="top-left-controls">
         <button id="toggleAgendaBtn" class="agenda-tab-btn" type="button" aria-label="Abrir Agenda">
@@ -406,7 +419,10 @@
             </form>
         </div>
     </div>
-</body>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="firebase-client.js"></script>
 <script src="script.js"></script>
+</body>
 
 </html>

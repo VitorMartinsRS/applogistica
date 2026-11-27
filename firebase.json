@@ -1,0 +1,37 @@
+{
+  "hosting": {
+    "public": ".",
+    "ignore": [
+      "firebase.json",
+      ".firebaserc",
+      ".*",
+      "**/node_modules/**",
+      "**/*.py",
+      ".env*",
+      "serviceAccountKey.json",
+      "*-firebase-adminsdk-*.json",
+      "backend.py",
+      "main.py",
+      "requirements.txt",
+      "test_main.py",
+      "Dockerfile",
+      "firestore.rules"
+    ],
+    "rewrites": [
+      {
+        "source": "/api/**",
+        "run": {
+          "serviceId": "repvendas-api",
+          "region": "southamerica-east1"
+        }
+      },
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ]
+  },
+  "firestore": {
+    "rules": "firestore.rules"
+  }
+}

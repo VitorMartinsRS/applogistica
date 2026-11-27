@@ -8,6 +8,16 @@ const AGENDA_VISITAS_DB = [];
 const ULTIMAS_VISITAS_DB = {};
 let selectedCompanyFilter = null;
 
+function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, character => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        "\"": "&quot;",
+        "'": "&#39;"
+    })[character]);
+}
+
 function getTodayLocalStr() {
     const now = new Date();
     const y = now.getFullYear();
@@ -1426,14 +1436,14 @@ function selectMunicipality(polyEl, regionKey, city) {
                         cli.produto ? `Produto: ${cli.produto}` : "",
                         cli.preco ? `R$ ${cli.preco}` : "",
                         cli.prazo ? `Prazo: ${cli.prazo}` : ""
-                    ].filter(Boolean).join(" • ");
+                    ].filter(Boolean).map(escapeHtml).join(" • ");
 
                     item.innerHTML = `
                         <div class="client-item-info">
-                            <span class="client-item-name">${cli.nome}</span>
+                            <span class="client-item-name">${escapeHtml(cli.nome)}</span>
                             ${detalhes ? `<span class="client-item-sub">${detalhes}</span>` : ""}
                         </div>
-                        <span class="client-item-status ${cli.status !== "Ativo" ? "inativo" : ""}">${cli.status}</span>
+                        <span class="client-item-status ${cli.status !== "Ativo" ? "inativo" : ""}">${escapeHtml(cli.status)}</span>
                     `;
                     selClientList.appendChild(item);
                 });
@@ -1633,7 +1643,7 @@ function selectMunicipality(polyEl, regionKey, city) {
 
             companyClientsList.innerHTML = "";
             if (filtrados.length === 0) {
-                companyClientsList.innerHTML = `<div class="client-item"><span class="client-item-sub">Nenhum cliente cadastrado para ${activeCompanyModalName}.</span></div>`;
+                companyClientsList.innerHTML = `<div class="client-item"><span class="client-item-sub">Nenhum cliente cadastrado para ${escapeHtml(activeCompanyModalName)}.</span></div>`;
             } else {
                 filtrados.forEach(cli => {
                     const item = document.createElement("div");
@@ -1649,14 +1659,14 @@ function selectMunicipality(polyEl, regionKey, city) {
                         cli.produto ? `Produto: ${cli.produto}` : "",
                         cli.preco ? `R$ ${cli.preco}` : "",
                         cli.prazo ? `Prazo: ${cli.prazo}` : ""
-                    ].filter(Boolean).join(" • ");
+                    ].filter(Boolean).map(escapeHtml).join(" • ");
 
                     item.innerHTML = `
                         <div class="client-item-info">
-                            <span class="client-item-name">${cli.nome}</span>
+                            <span class="client-item-name">${escapeHtml(cli.nome)}</span>
                             <span class="client-item-sub">${detalhes}</span>
                         </div>
-                        <span class="client-item-status ${cli.status !== "Ativo" ? "inativo" : ""}">${cli.status}</span>
+                        <span class="client-item-status ${cli.status !== "Ativo" ? "inativo" : ""}">${escapeHtml(cli.status)}</span>
                     `;
                     companyClientsList.appendChild(item);
                 });
@@ -1819,10 +1829,16 @@ function selectMunicipality(polyEl, regionKey, city) {
             agendaDrawer.classList.remove("open");
         }
 
-        function concluirVisita(idxReal) {
+        async function concluirVisita(idxReal) {
             const item = AGENDA_VISITAS_DB[idxReal];
-            if (!item) return;
-            item.concluida = !item.concluida;
+            if (!item || item.concluida) return;
+            try {
+                await window.repVendasRequest(`/visitas/${encodeURIComponent(item.id)}/concluir`, { method: "PATCH" });
+            } catch (error) {
+                agendaFeedback.textContent = `Não foi possível concluir a visita: ${error.message}`;
+                return;
+            }
+            item.concluida = true;
             if (item.concluida) {
                 ULTIMAS_VISITAS_DB[item.cliente] = getTodayLocalStr();
                 Object.values(CLIENTES_DB).forEach(lista => {
@@ -1882,13 +1898,13 @@ function selectMunicipality(polyEl, regionKey, city) {
                     const el = document.createElement("div");
                     el.className = `agenda-item ${item.concluida ? "done" : ""}`;
                     const metaDetalhes = [
-                        item.local ? `Local: ${item.local}` : "",
-                        item.motivo ? `Motivo: ${item.motivo}` : "",
-                        `Data agendada: <strong>${formatarDataBR(item.dataAgendada)}</strong>`
+                        item.local ? `Local: ${escapeHtml(item.local)}` : "",
+                        item.motivo ? `Motivo: ${escapeHtml(item.motivo)}` : "",
+                        `Data agendada: <strong>${escapeHtml(formatarDataBR(item.dataAgendada))}</strong>`
                     ].filter(Boolean).join(" • ");
                     el.innerHTML = `
                         <div>
-                            <div class="agenda-item-title">${item.cliente}</div>
+                            <div class="agenda-item-title">${escapeHtml(item.cliente)}</div>
                             <div class="agenda-item-meta">${metaDetalhes}</div>
                         </div>
                         <div class="agenda-item-actions">
@@ -1898,7 +1914,13 @@ function selectMunicipality(polyEl, regionKey, city) {
                     `;
                     const [btnDone, btnDel] = el.querySelectorAll(".btn-agenda-mini");
                     btnDone.addEventListener("click", () => concluirVisita(idxReal));
-                    btnDel.addEventListener("click", () => {
+                    btnDel.addEventListener("click", async () => {
+                        try {
+                            await window.repVendasRequest(`/visitas/${encodeURIComponent(item.id)}`, { method: "DELETE" });
+                        } catch (error) {
+                            agendaFeedback.textContent = `Não foi possível excluir a visita: ${error.message}`;
+                            return;
+                        }
                         AGENDA_VISITAS_DB.splice(idxReal, 1);
                         renderAgendaViews();
                     });
@@ -1920,9 +1942,9 @@ function selectMunicipality(polyEl, regionKey, city) {
                     el.className = "agenda-item alert-29";
                     el.innerHTML = `
                         <div>
-                            <div class="agenda-item-title">${reg.cliente}</div>
+                            <div class="agenda-item-title">${escapeHtml(reg.cliente)}</div>
                             <div class="agenda-item-meta">
-                                Última visita: <strong>${formatarDataBR(reg.dataUltima)}</strong> • <strong>${reg.dias} dias</strong> desde a última visita
+                                Última visita: <strong>${escapeHtml(formatarDataBR(reg.dataUltima))}</strong> • <strong>${reg.dias} dias</strong> desde a última visita
                             </div>
                             <span class="agenda-alert-pill">Falta 1 dia para completar 30 dias</span>
                         </div>
@@ -1946,13 +1968,13 @@ function selectMunicipality(polyEl, regionKey, city) {
                     const el = document.createElement("div");
                     el.className = "agenda-item";
                     const notifDetalhes = [
-                        `Agendado para <strong>${formatarDataBR(item.dataAgendada)}</strong>`,
-                        item.local ? `Local: ${item.local}` : "",
-                        item.motivo ? `Motivo: ${item.motivo}` : ""
+                        `Agendado para <strong>${escapeHtml(formatarDataBR(item.dataAgendada))}</strong>`,
+                        item.local ? `Local: ${escapeHtml(item.local)}` : "",
+                        item.motivo ? `Motivo: ${escapeHtml(item.motivo)}` : ""
                     ].filter(Boolean).join(" • ");
                     el.innerHTML = `
                         <div>
-                            <div class="agenda-item-title">${item.cliente}</div>
+                            <div class="agenda-item-title">${escapeHtml(item.cliente)}</div>
                             <div class="agenda-item-meta">${notifDetalhes}</div>
                         </div>
                         <div class="agenda-item-actions">
@@ -1978,9 +2000,9 @@ function selectMunicipality(polyEl, regionKey, city) {
                     el.className = `agenda-item ${reg.faltaUmDiaPara30 || reg.inativoMais90 ? "alert-29" : ""}`;
                     el.innerHTML = `
                         <div>
-                            <div class="agenda-item-title">${reg.cliente}</div>
+                            <div class="agenda-item-title">${escapeHtml(reg.cliente)}</div>
                             <div class="agenda-item-meta">
-                                Data da última visita: <strong>${formatarDataBR(reg.dataUltima)}</strong> • <strong>${reg.dias} ${reg.dias === 1 ? "dia" : "dias"}</strong> desde a última visita
+                                Data da última visita: <strong>${escapeHtml(formatarDataBR(reg.dataUltima))}</strong> • <strong>${reg.dias} ${reg.dias === 1 ? "dia" : "dias"}</strong> desde a última visita
                             </div>
                             ${reg.inativoMais90 ? `<span class="agenda-alert-pill" style="background:rgba(244,63,94,0.22); color:#fda4af; border-color:rgba(251,113,133,0.45);">Inativo (+90 dias sem visita)</span>` : ""}
                         </div>
@@ -2005,7 +2027,7 @@ function selectMunicipality(polyEl, regionKey, city) {
 
         closeAgendaDrawer.addEventListener("click", closeAgenda);
 
-        agendaForm.addEventListener("submit", (e) => {
+        agendaForm.addEventListener("submit", async (e) => {
             e.preventDefault();
             agendaFeedback.textContent = "";
 
@@ -2026,13 +2048,20 @@ function selectMunicipality(polyEl, regionKey, city) {
                 return;
             }
 
-            AGENDA_VISITAS_DB.push({
-                cliente,
-                motivo,
-                local,
-                dataAgendada,
-                concluida: false
-            });
+            const submitButton = agendaForm.querySelector('button[type="submit"]');
+            submitButton.disabled = true;
+            try {
+                const visita = await window.repVendasRequest("/visitas", {
+                    method: "POST",
+                    body: { cliente, motivo, local, dataAgendada }
+                });
+                AGENDA_VISITAS_DB.push(visita);
+            } catch (error) {
+                agendaFeedback.textContent = `Não foi possível agendar a visita: ${error.message}`;
+                return;
+            } finally {
+                submitButton.disabled = false;
+            }
 
             agendaForm.reset();
             agendaData.value = getTodayLocalStr();
@@ -2138,7 +2167,7 @@ function selectMunicipality(polyEl, regionKey, city) {
             if (e.target === addClientModal) closeClientModal();
         });
 
-        addClientForm.addEventListener("submit", (e) => {
+        addClientForm.addEventListener("submit", async (e) => {
             e.preventDefault();
             formFeedback.textContent = "";
 
@@ -2181,23 +2210,35 @@ function selectMunicipality(polyEl, regionKey, city) {
             }
 
             const cityOfficialName = cidadeMatch.city.name;
+            const submitButton = addClientForm.querySelector('button[type="submit"]');
+            submitButton.disabled = true;
+            let clienteCriado;
+            try {
+                clienteCriado = await window.repVendasRequest("/clientes", {
+                    method: "POST",
+                    body: {
+                        nome,
+                        cidade: cityOfficialName,
+                        documento,
+                        contato,
+                        telefones,
+                        produto,
+                        preco,
+                        prazo,
+                        empresa
+                    }
+                });
+            } catch (error) {
+                formFeedback.textContent = `Não foi possível salvar o cliente: ${error.message}`;
+                return;
+            } finally {
+                submitButton.disabled = false;
+            }
+
             if (!Array.isArray(CLIENTES_DB[cityOfficialName])) {
                 CLIENTES_DB[cityOfficialName] = [];
             }
-
-            CLIENTES_DB[cityOfficialName].push({
-                nome,
-                documento,
-                contato,
-                telefone: telefones[0] || "",
-                telefones,
-                produto,
-                preco,
-                prazo,
-                empresa,
-                dataCadastro: getTodayLocalStr(),
-                status: "Ativo"
-            });
+            CLIENTES_DB[cityOfficialName].push(clienteCriado);
 
             atualizarDatalistClientesAgenda();
             updatePartnerBoxesCounts();
@@ -2215,4 +2256,29 @@ function selectMunicipality(polyEl, regionKey, city) {
             }
 
             closeClientModal();
+        });
+
+        window.addEventListener("repvendas:authenticated", async () => {
+            try {
+                const state = await window.repVendasRequest("/state");
+                Object.keys(CLIENTES_DB).forEach(city => delete CLIENTES_DB[city]);
+                state.clients.forEach(cliente => {
+                    if (!CLIENTES_DB[cliente.cidade]) CLIENTES_DB[cliente.cidade] = [];
+                    CLIENTES_DB[cliente.cidade].push(cliente);
+                });
+
+                AGENDA_VISITAS_DB.splice(0, AGENDA_VISITAS_DB.length, ...state.visits);
+                Object.keys(ULTIMAS_VISITAS_DB).forEach(cliente => delete ULTIMAS_VISITAS_DB[cliente]);
+                Object.assign(ULTIMAS_VISITAS_DB, state.lastVisits);
+
+                atualizarDatalistClientesAgenda();
+                updatePartnerBoxesCounts();
+                renderAgendaViews();
+                renderOverviewCard();
+                window.dispatchEvent(new Event("repvendas:ready"));
+            } catch (error) {
+                window.dispatchEvent(new CustomEvent("repvendas:error", {
+                    detail: { message: error.message }
+                }));
+            }
         });
