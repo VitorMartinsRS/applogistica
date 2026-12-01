@@ -2,8 +2,23 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if false;
+    function isAuthorizedUser() {
+      return request.auth != null
+        && request.auth.token.email == "rep.renatosilva.vendas@gmail.com"
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == "google.com";
+    }
+
+    match /artifacts/RepVendasApp/public/data/RepVendasApp_clientes/{document} {
+      allow read, write: if isAuthorizedUser();
+    }
+
+    match /artifacts/RepVendasApp/public/data/RepVendasApp_visitas/{document} {
+      allow read, write: if isAuthorizedUser();
+    }
+
+    match /artifacts/RepVendasApp/public/data/RepVendasApp_ultimas_visitas/{document} {
+      allow read, write: if isAuthorizedUser();
     }
   }
 }
