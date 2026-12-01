@@ -18,6 +18,44 @@ function escapeHtml(value) {
     })[character]);
 }
 
+async function deleteClientFromUI(client, button, showError) {
+    const confirmed = window.confirm(
+        `Excluir "${client.nome}" de ${client.empresa}?\n\nTambém serão excluídas as visitas e o histórico vinculados a esse nome. Esta ação não pode ser desfeita.`
+    );
+    if (!confirmed) return false;
+
+    if (!client.id) {
+        showError("Não foi possível excluir: o identificador do cliente está ausente.");
+        return false;
+    }
+
+    button.disabled = true;
+    button.textContent = "Excluindo...";
+    try {
+        await window.repVendasRequest(`/clientes/${encodeURIComponent(client.id)}`, { method: "DELETE" });
+    } catch (error) {
+        showError(`Não foi possível excluir o cliente: ${error.message}`);
+        button.disabled = false;
+        button.textContent = "Excluir";
+        return false;
+    }
+
+    const cityClients = CLIENTES_DB[client.cidade] || [];
+    CLIENTES_DB[client.cidade] = cityClients.filter(existing => existing.id !== client.id);
+    if (CLIENTES_DB[client.cidade].length === 0) delete CLIENTES_DB[client.cidade];
+
+    const normalizeName = window.repVendasClientValidation.normalizeClientName;
+    const normalizedName = normalizeName(client.nome);
+    const remainingVisits = AGENDA_VISITAS_DB.filter(visit => normalizeName(visit.cliente) !== normalizedName);
+    AGENDA_VISITAS_DB.splice(0, AGENDA_VISITAS_DB.length, ...remainingVisits);
+    Object.keys(ULTIMAS_VISITAS_DB).forEach(name => {
+        if (normalizeName(name) === normalizedName) delete ULTIMAS_VISITAS_DB[name];
+    });
+
+    window.dispatchEvent(new Event("repvendas:client-deleted"));
+    return true;
+}
+
 function getTodayLocalStr() {
     const now = new Date();
     const y = now.getFullYear();
@@ -1280,6 +1318,7 @@ const selInactiveCount = document.getElementById("selInactiveCount");
 const selCounterLabel = document.getElementById("selCounterLabel");
 const selClientTotal = document.getElementById("selClientTotal");
 const selClientList = document.getElementById("selClientList");
+const selClientFeedback = document.getElementById("selClientFeedback");
 const selCardActions = document.getElementById("selCardActions");
 const closeSelectedCard = document.getElementById("closeSelectedCard");
 const btnResetCityZoom = document.getElementById("btnResetCityZoom");
@@ -1341,6 +1380,7 @@ function renderOverviewCard() {
     mapCanvasEl.classList.remove("city-docked");
     selectedCard.classList.remove("city-mode");
     selClientList.innerHTML = "";
+    selClientFeedback.textContent = "";
     selCardActions.classList.add("hidden");
 
     let allClients = [];
@@ -1415,6 +1455,7 @@ function selectMunicipality(polyEl, regionKey, city) {
     selClientTotal.textContent = clientes.length;
 
     selClientList.innerHTML = "";
+    selClientFeedback.textContent = "";
     if (clientes.length === 0) {
         selClientList.innerHTML = `<div class="client-item"><span class="client-item-sub">Nenhum cliente cadastrado neste município.</span></div>`;
     } else {
@@ -1439,8 +1480,18 @@ function selectMunicipality(polyEl, regionKey, city) {
                             <span class="client-item-name">${escapeHtml(cli.nome)}</span>
                             ${detalhes ? `<span class="client-item-sub">${detalhes}</span>` : ""}
                         </div>
-                        <span class="client-item-status ${cli.status !== "Ativo" ? "inativo" : ""}">${escapeHtml(cli.status)}</span>
+                        <div class="client-item-actions">
+                            <span class="client-item-status ${cli.status !== "Ativo" ? "inativo" : ""}">${escapeHtml(cli.status)}</span>
+                            <button type="button" class="client-delete-btn" aria-label="Excluir cliente ${escapeHtml(cli.nome)}">Excluir</button>
+                        </div>
                     `;
+                    item.querySelector(".client-delete-btn").addEventListener("click", async event => {
+                        event.stopPropagation();
+                        const deleted = await deleteClientFromUI(cli, event.currentTarget, message => {
+                            selClientFeedback.textContent = message;
+                        });
+                        if (deleted) selectMunicipality(polyEl, regionKey, city);
+                    });
                     selClientList.appendChild(item);
                 });
             }
@@ -1667,47 +1718,12 @@ function selectMunicipality(polyEl, regionKey, city) {
                         </div>
                     `;
                     item.querySelector(".client-delete-btn").addEventListener("click", async event => {
-                        const button = event.currentTarget;
-                        const confirmed = window.confirm(
-                            `Excluir "${cli.nome}" de ${cli.empresa}?\n\nTambém serão excluídas as visitas e o histórico vinculados a esse nome. Esta ação não pode ser desfeita.`
-                        );
-                        if (!confirmed) return;
-
-                        if (!cli.id) {
-                            companyClientsFeedback.textContent = "Não foi possível excluir: o identificador do cliente está ausente.";
-                            return;
-                        }
-
-                        button.disabled = true;
-                        button.textContent = "Excluindo...";
                         companyClientsFeedback.textContent = "";
-                        try {
-                            await window.repVendasRequest(`/clientes/${encodeURIComponent(cli.id)}`, { method: "DELETE" });
-                        } catch (error) {
-                            companyClientsFeedback.textContent = `Não foi possível excluir o cliente: ${error.message}`;
-                            button.disabled = false;
-                            button.textContent = "Excluir";
-                            return;
-                        }
-
-                        const cityClients = CLIENTES_DB[cli.cidade] || [];
-                        CLIENTES_DB[cli.cidade] = cityClients.filter(client => client.id !== cli.id);
-                        if (CLIENTES_DB[cli.cidade].length === 0) delete CLIENTES_DB[cli.cidade];
-
-                        const normalizedName = window.repVendasClientValidation.normalizeClientName(cli.nome);
-                        const remainingVisits = AGENDA_VISITAS_DB.filter(visit =>
-                            window.repVendasClientValidation.normalizeClientName(visit.cliente) !== normalizedName
-                        );
-                        AGENDA_VISITAS_DB.splice(0, AGENDA_VISITAS_DB.length, ...remainingVisits);
-                        Object.keys(ULTIMAS_VISITAS_DB).forEach(name => {
-                            if (window.repVendasClientValidation.normalizeClientName(name) === normalizedName) {
-                                delete ULTIMAS_VISITAS_DB[name];
-                            }
+                        const deleted = await deleteClientFromUI(cli, event.currentTarget, message => {
+                            companyClientsFeedback.textContent = message;
                         });
+                        if (!deleted) return;
 
-                        atualizarDatalistClientesAgenda();
-                        updatePartnerBoxesCounts();
-                        renderAgendaViews();
                         if (activeRegionKey) renderZoomCityLabels(activeRegionKey);
                         if (zoomedCityName && activeRegionKey && ALL_CITIES_MAP.has(zoomedCityName.toLowerCase())) {
                             const cityObj = ALL_CITIES_MAP.get(zoomedCityName.toLowerCase()).city;
@@ -1716,7 +1732,6 @@ function selectMunicipality(polyEl, regionKey, city) {
                         } else {
                             renderOverviewCard();
                         }
-                        renderCompanyClientsModal();
                     });
                     companyClientsList.appendChild(item);
                 });
@@ -1730,6 +1745,15 @@ function selectMunicipality(polyEl, regionKey, city) {
             renderCompanyClientsModal();
             companyClientsModal.classList.add("open");
         }
+
+        window.addEventListener("repvendas:client-deleted", () => {
+            atualizarDatalistClientesAgenda();
+            updatePartnerBoxesCounts();
+            renderAgendaViews();
+            if (activeCompanyModalName && companyClientsModal.classList.contains("open")) {
+                renderCompanyClientsModal();
+            }
+        });
 
         function closeCompanyClientsModal() {
             companyClientsModal.classList.remove("open");

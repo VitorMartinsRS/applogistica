@@ -101,6 +101,18 @@ body {
     white-space: nowrap;
 }
 
+.brand-logo-img {
+    display: block;
+    height: clamp(58px, 8vw, 96px);
+    width: auto;
+    max-width: min(90vw, 360px);
+    object-fit: contain;
+    border-radius: 14px;
+    background-color: #dec4b4;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    box-shadow: 0 8px 24px rgba(2, 6, 23, 0.55);
+}
+
 .header-cartografico h1 {
     font-size: clamp(1.05rem, 2.1vw, 1.5rem);
     font-weight: 800;
@@ -772,7 +784,7 @@ svg.zoomed-mode #ocean-label {
 
 .add-client-btn {
     position: fixed;
-    top: 72px;
+    top: 84px;
     right: 18px;
     z-index: 60;
     background: linear-gradient(135deg, #0284c7 0%, #0ea5e9 100%);
@@ -1224,8 +1236,12 @@ svg.zoomed-mode #ocean-label {
 
 @media (max-width: 768px) {
     body {
-        padding-top: 122px;
+        padding-top: 142px;
         padding-bottom: 24px;
+    }
+    .brand-logo-img {
+        height: clamp(52px, 16vw, 78px);
+        max-width: 82vw;
     }
     .partner-logo-box {
         width: clamp(140px, 42vw, 180px);
