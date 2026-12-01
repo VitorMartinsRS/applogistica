@@ -31,3 +31,10 @@ The deployed rules grant read/write access only to the three RepVendasApp data
 collections and only to the verified Google account listed above. Deploying
 `firestore.rules` replaces the project's current Firestore rules; merge any
 rules needed by other apps that share this database before deploying.
+
+Client creation rejects a duplicate CPF/CNPJ. If either record has no
+document, it compares normalized name, city, and company instead.
+
+Deleting a client from its company list also deletes visits and visit history
+linked to that name. Deletion is blocked when another client has the same name,
+because legacy visits are associated by name rather than by client ID.

@@ -28,6 +28,7 @@ const clientsRef = dataRef.collection("RepVendasApp_clientes");
 const visitsRef = dataRef.collection("RepVendasApp_visitas");
 const lastVisitsRef = dataRef.collection("RepVendasApp_ultimas_visitas");
 const validCompanies = ["Arla Eco 32", "Bardahl", "Triplo X"];
+const { findDuplicateClient, normalizeClientName, hasOtherClientWithSameName } = window.repVendasClientValidation;
 let notifiedUserId = null;
 
 function getTodayRecife() {
@@ -134,8 +135,68 @@ async function createClient(payload) {
         status: "Ativo"
     };
     client.telefone = client.telefones[0] || "";
+    const existingClients = await clientsRef.get();
+    const duplicate = findDuplicateClient(
+        existingClients.docs.map(document => document.data() || {}),
+        client
+    );
+    if (duplicate?.type === "documento") {
+        throw new Error("Já existe um cliente cadastrado com este CPF/CNPJ.");
+    }
+    if (duplicate) {
+        throw new Error("Já existe um cliente com o mesmo nome, cidade e empresa.");
+    }
+
     const document = await clientsRef.add(client);
     return { ...client, id: document.id };
+}
+
+async function deleteClient(clientId) {
+    if (!clientId) {
+        throw new Error("O cliente selecionado é inválido.");
+    }
+
+    const [clientsSnapshot, visitsSnapshot] = await Promise.all([
+        clientsRef.get(),
+        visitsRef.get()
+    ]);
+    const clientDocument = clientsSnapshot.docs.find(document => document.id === clientId);
+    if (!clientDocument) {
+        throw new Error("Cliente não encontrado.");
+    }
+
+    const client = clientDocument.data() || {};
+    const clientName = (client.nome || "").trim();
+    const normalizedName = normalizeClientName(clientName);
+    if (!normalizedName) {
+        throw new Error("Não é possível excluir: o cliente está sem um nome válido.");
+    }
+
+    const otherClients = clientsSnapshot.docs.map(document => ({
+        ...(document.data() || {}),
+        id: document.id
+    }));
+    if (hasOtherClientWithSameName(otherClients, clientId, clientName)) {
+        throw new Error(
+            "Não é possível excluir: há outro cliente com o mesmo nome e as visitas antigas são vinculadas somente pelo nome."
+        );
+    }
+
+    const relatedVisits = visitsSnapshot.docs.filter(document =>
+        normalizeClientName((document.data() || {}).cliente) === normalizedName
+    );
+    const writesCount = relatedVisits.length + 2;
+    if (writesCount > 500) {
+        throw new Error("Este cliente tem muitos registros relacionados para excluir em uma única operação.");
+    }
+
+    const batch = firestore.batch();
+    batch.delete(clientDocument.ref);
+    relatedVisits.forEach(document => batch.delete(document.ref));
+    batch.delete(lastVisitsRef.doc(lastVisitDocumentId(clientName)));
+    await batch.commit();
+
+    return { id: clientId, excluida: true, visitasExcluidas: relatedVisits.length };
 }
 
 function validateDate(dateValue) {
@@ -200,6 +261,10 @@ window.repVendasRequest = async (path, options = {}) => {
     }
     if (method === "POST" && path === "/clientes") {
         return createClient(payload);
+    }
+    const deleteClientMatch = /^\/clientes\/([^/]+)$/.exec(path);
+    if (method === "DELETE" && deleteClientMatch) {
+        return deleteClient(decodeURIComponent(deleteClientMatch[1]));
     }
     if (method === "POST" && path === "/visitas") {
         const cliente = requiredText(payload, "cliente");

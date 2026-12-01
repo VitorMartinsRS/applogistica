@@ -1262,7 +1262,6 @@ const svgEl = document.getElementById("peMapSvg");
 const mapCanvasEl = document.getElementById("mapCanvas");
 const backBtn = document.getElementById("backBtn");
 const legendBar = document.getElementById("legendBar");
-const brandLogoContainer = document.getElementById("brandLogoContainer");
 const mapTitle = document.getElementById("mapTitle");
 const mapSubtitle = document.getElementById("mapSubtitle");
 const zoomLabelsLayer = document.getElementById("zoom-labels-layer");
@@ -1535,7 +1534,6 @@ function selectMunicipality(polyEl, regionKey, city) {
 
             mapTitle.textContent = reg.name;
             mapTitle.style.display = "none";
-            brandLogoContainer.style.display = "block";
             mapSubtitle.textContent = `${reg.name} (${reg.label}) — Clique em uma cidade para ampliar e ver sua carteira`;
 
             renderZoomCityLabels(regionKey);
@@ -1559,7 +1557,6 @@ function selectMunicipality(polyEl, regionKey, city) {
             zoomLabelsLayer.innerHTML = "";
             mapTitle.textContent = "Estado de Pernambuco";
             mapTitle.style.display = "none";
-            brandLogoContainer.style.display = "block";
             mapSubtitle.textContent = "Malha Municipal Oficial (184 Municípios • IBGE) — Clique em uma mesorregião para ampliar";
 
             animateViewBox(DEFAULT_VIEWBOX, 520);
@@ -1586,6 +1583,7 @@ function selectMunicipality(polyEl, regionKey, city) {
         const companyTotalCount = document.getElementById("companyTotalCount");
         const companySearchInput = document.getElementById("companySearchInput");
         const companyClientsList = document.getElementById("companyClientsList");
+        const companyClientsFeedback = document.getElementById("companyClientsFeedback");
         const closeCompanyModal = document.getElementById("closeCompanyModal");
         const toggleMapFilterByCompanyBtn = document.getElementById("toggleMapFilterByCompanyBtn");
         const companyModalAddClientBtn = document.getElementById("companyModalAddClientBtn");
@@ -1663,8 +1661,63 @@ function selectMunicipality(polyEl, regionKey, city) {
                             <span class="client-item-name">${escapeHtml(cli.nome)}</span>
                             <span class="client-item-sub">${detalhes}</span>
                         </div>
-                        <span class="client-item-status ${cli.status !== "Ativo" ? "inativo" : ""}">${escapeHtml(cli.status)}</span>
+                        <div class="client-item-actions">
+                            <span class="client-item-status ${cli.status !== "Ativo" ? "inativo" : ""}">${escapeHtml(cli.status)}</span>
+                            <button type="button" class="client-delete-btn" aria-label="Excluir cliente ${escapeHtml(cli.nome)}">Excluir</button>
+                        </div>
                     `;
+                    item.querySelector(".client-delete-btn").addEventListener("click", async event => {
+                        const button = event.currentTarget;
+                        const confirmed = window.confirm(
+                            `Excluir "${cli.nome}" de ${cli.empresa}?\n\nTambém serão excluídas as visitas e o histórico vinculados a esse nome. Esta ação não pode ser desfeita.`
+                        );
+                        if (!confirmed) return;
+
+                        if (!cli.id) {
+                            companyClientsFeedback.textContent = "Não foi possível excluir: o identificador do cliente está ausente.";
+                            return;
+                        }
+
+                        button.disabled = true;
+                        button.textContent = "Excluindo...";
+                        companyClientsFeedback.textContent = "";
+                        try {
+                            await window.repVendasRequest(`/clientes/${encodeURIComponent(cli.id)}`, { method: "DELETE" });
+                        } catch (error) {
+                            companyClientsFeedback.textContent = `Não foi possível excluir o cliente: ${error.message}`;
+                            button.disabled = false;
+                            button.textContent = "Excluir";
+                            return;
+                        }
+
+                        const cityClients = CLIENTES_DB[cli.cidade] || [];
+                        CLIENTES_DB[cli.cidade] = cityClients.filter(client => client.id !== cli.id);
+                        if (CLIENTES_DB[cli.cidade].length === 0) delete CLIENTES_DB[cli.cidade];
+
+                        const normalizedName = window.repVendasClientValidation.normalizeClientName(cli.nome);
+                        const remainingVisits = AGENDA_VISITAS_DB.filter(visit =>
+                            window.repVendasClientValidation.normalizeClientName(visit.cliente) !== normalizedName
+                        );
+                        AGENDA_VISITAS_DB.splice(0, AGENDA_VISITAS_DB.length, ...remainingVisits);
+                        Object.keys(ULTIMAS_VISITAS_DB).forEach(name => {
+                            if (window.repVendasClientValidation.normalizeClientName(name) === normalizedName) {
+                                delete ULTIMAS_VISITAS_DB[name];
+                            }
+                        });
+
+                        atualizarDatalistClientesAgenda();
+                        updatePartnerBoxesCounts();
+                        renderAgendaViews();
+                        if (activeRegionKey) renderZoomCityLabels(activeRegionKey);
+                        if (zoomedCityName && activeRegionKey && ALL_CITIES_MAP.has(zoomedCityName.toLowerCase())) {
+                            const cityObj = ALL_CITIES_MAP.get(zoomedCityName.toLowerCase()).city;
+                            const poly = document.querySelector(`.muni-poly[data-region="${activeRegionKey}"][data-city-name="${cityObj.name}"]`);
+                            selectMunicipality(poly, activeRegionKey, cityObj);
+                        } else {
+                            renderOverviewCard();
+                        }
+                        renderCompanyClientsModal();
+                    });
                     companyClientsList.appendChild(item);
                 });
             }
@@ -1673,6 +1726,7 @@ function selectMunicipality(polyEl, regionKey, city) {
         function openCompanyClientsModal(companyName) {
             activeCompanyModalName = companyName;
             companySearchInput.value = "";
+            companyClientsFeedback.textContent = "";
             renderCompanyClientsModal();
             companyClientsModal.classList.add("open");
         }

@@ -4,14 +4,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>RepVendasApp</title>
+    <title>Vendas</title>
     <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
     <section id="authGate" class="auth-gate" aria-live="polite">
         <div class="auth-card">
-            <h1>RepVendasApp</h1>
+            <h1>Vendas</h1>
             <p id="authStatus">Entre com sua conta Google autorizada para acessar os dados.</p>
             <button type="button" class="btn-primary" id="googleSignInBtn">Entrar com Google</button>
             <button type="button" class="btn-primary" id="retryConnectionBtn" hidden>Tentar novamente</button>
@@ -118,9 +118,8 @@
     </button>
 
     <header class="header-cartografico">
-        <img style="margin: 0 0 50px 0;" id="brandLogoContainer" class="brand-logo-img" src="assets/midia/logo/logorenato.jpeg" alt="Representação Renato Silva">
         <h1 id="mapTitle" style="display:none;">Estado de Pernambuco</h1>
-        <h1 id="mapSubtitle">Renato Silva</p>
+        <h1 id="mapSubtitle">Vendas</h1>
     </header>
 
     <main class="map-canvas" id="mapCanvas">
@@ -290,6 +289,7 @@
             </div>
 
             <div class="client-list-container" id="companyClientsList" style="max-height: 280px;"></div>
+            <div class="form-feedback" id="companyClientsFeedback" role="alert"></div>
 
             <div class="modal-footer" style="margin-top: 14px;">
                 <button type="button" class="btn-secondary" id="toggleMapFilterByCompanyBtn">Filtrar no Mapa</button>
@@ -423,6 +423,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="client-validation.js"></script>
 <script src="firebase-client.js"></script>
 <script src="script.js"></script>
 </body>
