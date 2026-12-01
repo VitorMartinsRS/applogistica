@@ -1,7 +1,12 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 
-const { findDuplicateClient, normalizeClientName, hasOtherClientWithSameName } = require("./client-validation");
+const {
+    findDuplicateClient,
+    normalizeClientName,
+    hasOtherClientWithSameName,
+    shouldDeleteClientHistory
+} = require("./client-validation");
 
 test("detects the same CPF/CNPJ despite punctuation", () => {
     const duplicate = findDuplicateClient(
@@ -46,6 +51,24 @@ test("detects another client with the same name before deleting linked records",
             "current",
             "Loja Central"
         ),
+        true
+    );
+});
+
+test("preserves visits and history when deleting one of multiple same-name clients", () => {
+    assert.equal(
+        shouldDeleteClientHistory(
+            [{ id: "current", nome: "Loja Central" }, { id: "other", nome: " loja central " }],
+            "current",
+            "Loja Central"
+        ),
+        false
+    );
+});
+
+test("allows deleting visits and history when the client name is unique", () => {
+    assert.equal(
+        shouldDeleteClientHistory([{ id: "current", nome: "Loja Central" }], "current", "Loja Central"),
         true
     );
 });

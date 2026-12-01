@@ -19,9 +19,13 @@ function escapeHtml(value) {
 }
 
 async function deleteClientFromUI(client, button, showError) {
-    const confirmed = window.confirm(
-        `Excluir "${client.nome}" de ${client.empresa}?\n\nTambém serão excluídas as visitas e o histórico vinculados a esse nome. Esta ação não pode ser desfeita.`
-    );
+    const validation = window.repVendasClientValidation;
+    const allClients = Object.values(CLIENTES_DB).flat();
+    const preserveHistory = !validation.shouldDeleteClientHistory(allClients, client.id, client.nome);
+    const confirmationMessage = preserveHistory
+        ? `Excluir somente o cadastro "${client.nome}" de ${client.empresa}?\n\nHá outro cliente com o mesmo nome. As visitas e o histórico serão preservados e continuarão associados pelo nome ao cadastro restante. Se forem clientes diferentes, cancele para evitar associar o histórico incorretamente.`
+        : `Excluir "${client.nome}" de ${client.empresa}?\n\nTambém serão excluídas as visitas e o histórico vinculados a esse nome. Esta ação não pode ser desfeita.`;
+    const confirmed = window.confirm(confirmationMessage);
     if (!confirmed) return false;
 
     if (!client.id) {
@@ -31,8 +35,9 @@ async function deleteClientFromUI(client, button, showError) {
 
     button.disabled = true;
     button.textContent = "Excluindo...";
+    let deletionResult;
     try {
-        await window.repVendasRequest(`/clientes/${encodeURIComponent(client.id)}`, { method: "DELETE" });
+        deletionResult = await window.repVendasRequest(`/clientes/${encodeURIComponent(client.id)}`, { method: "DELETE" });
     } catch (error) {
         showError(`Não foi possível excluir o cliente: ${error.message}`);
         button.disabled = false;
@@ -44,13 +49,15 @@ async function deleteClientFromUI(client, button, showError) {
     CLIENTES_DB[client.cidade] = cityClients.filter(existing => existing.id !== client.id);
     if (CLIENTES_DB[client.cidade].length === 0) delete CLIENTES_DB[client.cidade];
 
-    const normalizeName = window.repVendasClientValidation.normalizeClientName;
-    const normalizedName = normalizeName(client.nome);
-    const remainingVisits = AGENDA_VISITAS_DB.filter(visit => normalizeName(visit.cliente) !== normalizedName);
-    AGENDA_VISITAS_DB.splice(0, AGENDA_VISITAS_DB.length, ...remainingVisits);
-    Object.keys(ULTIMAS_VISITAS_DB).forEach(name => {
-        if (normalizeName(name) === normalizedName) delete ULTIMAS_VISITAS_DB[name];
-    });
+    if (!deletionResult.historicoPreservado) {
+        const normalizeName = validation.normalizeClientName;
+        const normalizedName = normalizeName(client.nome);
+        const remainingVisits = AGENDA_VISITAS_DB.filter(visit => normalizeName(visit.cliente) !== normalizedName);
+        AGENDA_VISITAS_DB.splice(0, AGENDA_VISITAS_DB.length, ...remainingVisits);
+        Object.keys(ULTIMAS_VISITAS_DB).forEach(name => {
+            if (normalizeName(name) === normalizedName) delete ULTIMAS_VISITAS_DB[name];
+        });
+    }
 
     window.dispatchEvent(new Event("repvendas:client-deleted"));
     return true;

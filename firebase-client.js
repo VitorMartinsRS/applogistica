@@ -28,8 +28,9 @@ const clientsRef = dataRef.collection("RepVendasApp_clientes");
 const visitsRef = dataRef.collection("RepVendasApp_visitas");
 const lastVisitsRef = dataRef.collection("RepVendasApp_ultimas_visitas");
 const validCompanies = ["Arla Eco 32", "Bardahl", "Triplo X"];
-const { findDuplicateClient, normalizeClientName, hasOtherClientWithSameName } = window.repVendasClientValidation;
+const { findDuplicateClient, normalizeClientName, shouldDeleteClientHistory } = window.repVendasClientValidation;
 let notifiedUserId = null;
+let signInPending = false;
 
 function getTodayRecife() {
     const parts = new Intl.DateTimeFormat("en-CA", {
@@ -156,10 +157,7 @@ async function deleteClient(clientId) {
         throw new Error("O cliente selecionado é inválido.");
     }
 
-    const [clientsSnapshot, visitsSnapshot] = await Promise.all([
-        clientsRef.get(),
-        visitsRef.get()
-    ]);
+    const clientsSnapshot = await clientsRef.get();
     const clientDocument = clientsSnapshot.docs.find(document => document.id === clientId);
     if (!clientDocument) {
         throw new Error("Cliente não encontrado.");
@@ -176,12 +174,12 @@ async function deleteClient(clientId) {
         ...(document.data() || {}),
         id: document.id
     }));
-    if (hasOtherClientWithSameName(otherClients, clientId, clientName)) {
-        throw new Error(
-            "Não é possível excluir: há outro cliente com o mesmo nome e as visitas antigas são vinculadas somente pelo nome."
-        );
+    if (!shouldDeleteClientHistory(otherClients, clientId, clientName)) {
+        await clientDocument.ref.delete();
+        return { id: clientId, excluida: true, visitasExcluidas: 0, historicoPreservado: true };
     }
 
+    const visitsSnapshot = await visitsRef.get();
     const relatedVisits = visitsSnapshot.docs.filter(document =>
         normalizeClientName((document.data() || {}).cliente) === normalizedName
     );
@@ -209,18 +207,22 @@ function validateDate(dateValue) {
 }
 
 async function signInWithGoogle() {
+    if (signInPending) return;
+    signInPending = true;
     authStatus.textContent = "Abrindo o login do Google...";
     googleSignInBtn.disabled = true;
     try {
         const provider = new firebase.auth.GoogleAuthProvider();
         await auth.signInWithPopup(provider);
     } catch (error) {
+        signInPending = false;
         authStatus.textContent = `Não foi possível entrar: ${error.message}`;
         googleSignInBtn.disabled = false;
     }
 }
 
 googleSignInBtn.addEventListener("click", signInWithGoogle);
+googleSignInBtn.disabled = false;
 
 retryConnectionBtn.addEventListener("click", async () => {
     if (auth.currentUser) {
@@ -333,13 +335,16 @@ auth.onAuthStateChanged(user => {
         signedInUser.hidden = true;
         authSignOutBtn.hidden = true;
         googleSignInBtn.hidden = false;
-        googleSignInBtn.disabled = false;
         retryConnectionBtn.hidden = true;
-        authStatus.textContent = "Entre com sua conta Google autorizada para acessar os dados.";
+        if (!signInPending) {
+            googleSignInBtn.disabled = false;
+            authStatus.textContent = "Entre com sua conta Google autorizada para acessar os dados.";
+        }
         notifiedUserId = null;
         return;
     }
 
+    signInPending = false;
     googleSignInBtn.hidden = true;
     authSignOutBtn.hidden = false;
     signedInEmail.textContent = user.email || "Conta Google";
@@ -355,6 +360,15 @@ auth.onAuthStateChanged(user => {
     retryConnectionBtn.hidden = true;
     authStatus.textContent = "Validando acesso e carregando os dados...";
     notifyAuthenticated(user);
+}, error => {
+    signInPending = false;
+    authGate.hidden = false;
+    signedInUser.hidden = true;
+    authSignOutBtn.hidden = true;
+    googleSignInBtn.hidden = false;
+    googleSignInBtn.disabled = false;
+    retryConnectionBtn.hidden = true;
+    authStatus.textContent = `Não foi possível inicializar o login: ${error.message}`;
 });
 
 window.addEventListener("load", () => notifyAuthenticated(auth.currentUser));
